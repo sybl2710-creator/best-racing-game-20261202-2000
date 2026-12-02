@@ -1,5 +1,5 @@
 import { buildDossier, DossierError } from './vendor/makefun-game.ts';
-import { cpSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
+import { cpSync, mkdirSync, writeFileSync, readdirSync, rmSync, existsSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -12,10 +12,27 @@ async function main() {
   const gameSrc = resolve(__dirname, 'game');
   const screenshotsSrc = resolve(__dirname, 'screenshots');
 
-  console.log(`Copying game and screenshots to ${resolvedOutputDir}...`);
-  rmSync(resolvedOutputDir, { recursive: true, force: true });
-  mkdirSync(resolvedOutputDir, { recursive: true });
+  if (!existsSync(gameSrc)) {
+    console.error(`Error: game directory not found at ${gameSrc}`);
+    process.exit(1);
+  }
+  if (!existsSync(screenshotsSrc)) {
+    console.error(`Error: screenshots directory not found at ${screenshotsSrc}`);
+    process.exit(1);
+  }
+
+  console.log(`Clearing and preparing output directory ${resolvedOutputDir}...`);
+  try {
+    mkdirSync(resolvedOutputDir, { recursive: true });
+    for (const entry of readdirSync(resolvedOutputDir)) {
+      rmSync(resolve(resolvedOutputDir, entry), { recursive: true, force: true });
+    }
+  } catch (err) {
+    console.error(`Error preparing output directory ${resolvedOutputDir}: ${(err as Error).message}`);
+    process.exit(1);
+  }
   
+  console.log(`Copying game and screenshots to ${resolvedOutputDir}...`);
   cpSync(gameSrc, resolve(resolvedOutputDir, 'game'), { recursive: true });
   cpSync(screenshotsSrc, resolve(resolvedOutputDir, 'screenshots'), { recursive: true });
 
